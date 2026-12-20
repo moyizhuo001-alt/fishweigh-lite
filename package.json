@@ -1,0 +1,1 @@
+{"name":"fishweigh-lite","version":"0.1.0","private":true,"description":"Offline fish weighing ledger with CSV export and printable reports","license":"MIT","scripts":{"test":"node --test tests/core.test.js"},"engines":{"node":">=18"}}
