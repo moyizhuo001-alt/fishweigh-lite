@@ -1,0 +1,12 @@
+'use strict';
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const C = require('../core.js');
+const record = (extra = {}) => C.makeRecord({species: '草鱼', grade: '大', gross: '10.3', tare: '0.2', price: '3.25', ...extra});
+test('精确扣皮并逐桶四舍五入到分', () => { const r = record(); assert.equal(r.net, 101); assert.equal(r.amount, 3283); assert.equal(record({gross:'0.3',tare:'0.2',price:'0.05'}).amount,1); });
+test('未计价与零元单价分别处理', () => { assert.equal(record({price:''}).amount, null); assert.equal(record({price:'0'}).amount, 0); assert.equal(C.summarize([record({price:''}),record({price:'0'})]).unpriced,1); });
+test('拒绝负数、科学计数、非数字、超精度和毛重不大于皮重', () => { for (const gross of ['-1','1e3','abc','0.21','0.2','','Infinity']) assert.throws(()=>record({gross})); assert.throws(()=>record({price:'1.123'})); assert.throws(()=>record({species:''})); assert.throws(()=>record({gross:'10000000.1'})); });
+test('分类汇总和总金额一致', () => { const s=C.summarize([record(),record(),record({grade:'小',price:''})]); assert.equal(s.count,3); assert.equal(s.net,303); assert.equal(s.amount,6566); assert.equal(s.groups.length,2); assert.equal(s.groups[0].count,2); });
+test('CSV 处理引号换行和公式注入', () => { assert.equal(C.csvCell('=1+1'),'"\'=1+1"'); assert.equal(C.csvCell(' \t@SUM(A1)'),'"\' \t@SUM(A1)"'); const out=C.csv([{...record({species:'鲤,"鱼'}),time:'2026-01-01T00:00:00.000Z'}]); assert.ok(out.startsWith('\ufeff')); assert.ok(out.includes('鲤,""鱼')); assert.ok(out.includes('32.83')); });
+test('恢复备份重新计算净重和金额，忽略外部计算字段', () => { const rows=C.validateBackup({version:1,records:[{...record(),net:1,amount:1,time:'2026-01-01T00:00:00Z'}]}); assert.equal(rows[0].net,101); assert.equal(rows[0].amount,3283); });
+test('损坏和未知版本备份被拒绝', () => { for(const value of [null,{}, {version:2,records:[]},{version:1,records:[null]},{version:1,records:[{...record(),time:'bad'}]},{version:1,records:[{...record(),gross:2.5,time:'2026-01-01'}]}]) assert.throws(()=>C.validateBackup(value)); });
